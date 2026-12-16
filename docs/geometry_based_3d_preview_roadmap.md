@@ -15,7 +15,6 @@ Implemented by PR #56, with the PreviewScene text-baseline correction in PR #57:
 - overlap, nesting, islands and identical-depth unions;
 - Three.js extrusion meshes, material layers and manufacturing-frame text rendering;
 - canonical product `?payloadKey=...` routing to `PreviewSceneViewer`;
-- legacy SVG payload rendering only through explicit `debug=1` / manual SVG tooling;
 - deterministic fixtures and regression coverage for depth topology, asymmetric orientation and text anchoring.
 
 Viewer does not resolve `variantId`, Geometry V3, Fabric anchors or manufacturing rotations. Product-preview geometry is not reconstructed from SVG.
@@ -28,8 +27,7 @@ Run the complete flow over real HTTP/static hosting using the deployed Designer/
 2. open product 3D preview;
 3. confirm Designer calls `POST /api/preview/scene` and sends no SVG/PNG geometry;
 4. confirm the stored payload is strict `PreviewScene` (`schemaVersion: 1`, `origin-bottom-left`, distinct depths, no catalog/storage fields);
-5. confirm Viewer selects `PreviewSceneViewer` and renders orientation, overlap/nesting and independent depths correctly;
-6. confirm explicit SVG debug mode remains usable independently.
+5. confirm Viewer selects `PreviewSceneViewer` and renders orientation, overlap/nesting and independent depths correctly.
 
 `file://` is not evidence for this gate.
 

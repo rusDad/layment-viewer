@@ -4,8 +4,8 @@ export const ViewerMode = {
 };
 
 export const ViewerRoute = {
-  SVG_TOOL: 'svg-tool',
-  SVG_PREVIEW: 'svg-preview',
+  EMPTY: 'empty',
+  SCENE_PREVIEW: 'scene-preview',
   STL_PREVIEW: 'stl-preview'
 };
 
@@ -13,17 +13,8 @@ export function parseViewerQuery(search = '') {
   const params = new URLSearchParams(search);
   return {
     payloadKey: params.get('payloadKey')?.trim() || '',
-    stl: params.get('stl')?.trim() || '',
-    debug: params.get('debug')?.trim() || ''
+    stl: params.get('stl')?.trim() || ''
   };
-}
-
-export function getViewerMode(parsedQuery) {
-  if (parsedQuery.debug === '1') {
-    return ViewerMode.DEBUG;
-  }
-
-  return parsedQuery.payloadKey || parsedQuery.stl ? ViewerMode.PREVIEW : ViewerMode.DEBUG;
 }
 
 export function isPreviewMode(mode) {
@@ -36,10 +27,10 @@ export function getViewerRoute(parsedQuery) {
   }
 
   if (parsedQuery.payloadKey) {
-    return ViewerRoute.SVG_PREVIEW;
+    return ViewerRoute.SCENE_PREVIEW;
   }
 
-  return ViewerRoute.SVG_TOOL;
+  return ViewerRoute.EMPTY;
 }
 
 export function buildStlPreviewUrlFromUploadId(stlId, currentHref = window.location.href) {

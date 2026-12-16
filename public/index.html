@@ -17,22 +17,11 @@
   </head>
   <body>
     <script src="/svg3d/vendor/polygon-clipping/polygon-clipping.umd.min.js"></script>
-    <div class="layout">
-      <aside class="panel debug-only">
-        <section class="upload-section">
-          <h3>SVG → 3D ложемент</h3>
-          <input id="file" type="file" accept=".svg,image/svg+xml" />
-          <button id="upload">Upload SVG</button>
-          <div id="errors" class="status status-error" role="status" aria-live="polite"></div>
-          <div id="meta" class="status status-meta"></div>
-        </section>
+    <main id="empty-page" class="empty-page" hidden>
+      <p>Откройте 3D-просмотр из редактора.</p>
+    </main>
 
-        <nav class="tool-links" aria-label="Viewer tools">
-          <a href="./stl/">STL upload</a>
-          <a href="./nc/">NC Tools</a>
-        </nav>
-      </aside>
-
+    <div id="viewer-layout" class="layout">
       <main class="viewport">
         <div class="preview-header preview-only">
           <div class="preview-card">

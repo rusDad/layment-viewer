@@ -2,12 +2,11 @@
 
 Вспомогательный web-сервис для 3D-предпросмотра ложементов и отладки производственных файлов.
 
-Viewer поддерживает четыре независимых сценария:
+Viewer поддерживает три независимых сценария:
 
 1. canonical product preview из backend-prepared `PreviewScene`;
-2. SVG → 3D как explicit debug/legacy workflow;
-3. загрузку, сохранение и просмотр STL-модели по уникальной ссылке;
-4. debug-визуализацию и browser editing траектории `.nc` поверх габаритного объёма ложемента.
+2. загрузку, сохранение и просмотр STL-модели по уникальной ссылке;
+3. debug-визуализацию и browser editing траектории `.nc` поверх габаритного объёма ложемента.
 
 Viewer не является источником истины для производственной геометрии, G-code или заказа. Его назначение — визуальная проверка, демонстрация и диагностика.
 
@@ -31,30 +30,9 @@ Product preview не реконструирует geometry из SVG и не ис
 
 Полный DTO описан в `docs/preview_scene.md`.
 
-### SVG → 3D — debug/legacy
-
-SVG pipeline сохранён как отдельный диагностический инструмент. SVG передаётся на backend endpoint, где:
-
-- разбираются поддерживаемые SVG-примитивы и `path`;
-- применяются SVG transforms;
-- определяется внешний контур ложемента;
-- внутренние контуры классифицируются как карманы;
-- пересекающиеся карманы объединяются;
-- вычисляются верхние области с учётом вложенных островков;
-- формируется нормализованная geometry-модель для Three.js.
-
-Frontend строит многослойную модель ложемента через `ExtrudeGeometry`, применяет материалы, освещение, тени и автоматически позиционирует камеру.
-
-SVG можно открыть:
-
-- вручную через debug UI;
-- через explicit legacy `?debug=1&payloadKey=...` payload.
-
-Этот pipeline не является canonical product-preview geometry path.
-
 ### STL upload и preview
 
-Debug UI позволяет загрузить `.stl` размером до 20 MB.
+Страница `/svg3d/stl/` позволяет загрузить `.stl` размером до 20 MB.
 
 Backend:
 
@@ -100,21 +78,15 @@ NC preview/editor не выполняет production-authoritative CAM validatio
 
 ## Режимы UI
 
-### Debug mode
-
-Открывается без preview query-параметров:
+### Корневая страница без параметров
 
 ```text
 http://localhost:3000/
 ```
 
-или принудительно:
+Без `payloadKey` и `stl` корневая страница показывает только короткое сообщение «Откройте 3D-просмотр из редактора.»: без WebGL-сцены и без ссылок на инструменты. Параметр `debug` ни на что не влияет.
 
-```text
-http://localhost:3000/?debug=1
-```
-
-В debug mode доступны SVG tooling, ссылки на STL/NC tools, диагностическая информация, axes helper и debug-style сцена.
+STL upload и NC Tools открываются напрямую: `/svg3d/stl/` и `/svg3d/nc/`. NC Tools работает в debug-style сцене с axes helper.
 
 ### Preview mode: PreviewScene
 
@@ -124,52 +96,17 @@ http://localhost:3000/?payloadKey=<localStorage-key>
 
 Viewer читает строгий geometry-based `PreviewScene` из `localStorage`, строит независимые по глубине карманы и затем удаляет использованный ключ. Геометрия задаётся в миллиметрах в системе `origin-bottom-left`; SVG в product preview не используется.
 
-Legacy SVG payload можно открыть только явно в debug-режиме:
-
-```text
-http://localhost:3000/?debug=1&payloadKey=<localStorage-key>
-```
-
-Legacy JSON payload имеет основные поля:
-
-```json
-{
-  "svg": "<svg>...</svg>",
-  "baseMaterialColor": "green",
-  "laymentThicknessMm": 35,
-  "texts": []
-}
-```
-
-Вместо `svg` также принимаются совместимые поля `svgText`, `content`, `payload.svg` и `payload.svgText`.
-
 ### Preview mode: STL
 
 ```text
 http://localhost:3000/?stl=<id>
 ```
 
-Viewer запрашивает сохранённый STL у backend и открывает customer-facing preview UI без debug-панели.
+Viewer запрашивает сохранённый STL у backend и открывает customer-facing preview UI. Если заданы и `stl`, и `payloadKey`, приоритет у `stl`.
 
 ## HTTP API
 
 Canonical `PreviewScene` product preview не требует Viewer HTTP geometry endpoint: scene обрабатывается в browser runtime.
-
-### POST `/svg3d-api/upload-svg`
-
-Debug/legacy endpoint. Принимает `multipart/form-data`:
-
-```text
-file=<svg file>
-```
-
-Возвращает нормализованную geometry-модель и metadata для SVG debug renderer.
-
-Пример:
-
-```bash
-curl -F file=@sample.svg http://localhost:3000/svg3d-api/upload-svg
-```
 
 ### POST `/svg3d-api/upload-stl`
 
@@ -239,12 +176,10 @@ npm test
 
 - strict `PreviewScene` parsing;
 - multi-depth topology, overlap/nesting, asymmetric orientation и text anchoring;
-- объединение пересекающихся SVG-карманов;
-- построение top regions и вложенных островков;
-- routing product/debug preview modes;
+- routing корневой страницы (PreviewScene, STL, пустая страница);
 - NC parser/canonical/execution/editor regressions.
 
-Изменение PreviewScene boolean semantics, SVG classification/polygon union или NC parsing должно сопровождаться focused regression coverage.
+Изменение PreviewScene boolean semantics или NC parsing должно сопровождаться focused regression coverage.
 
 ## Структура
 
@@ -257,7 +192,6 @@ public/
     PreviewSceneModel.mjs        strict DTO + multi-depth boolean layers
     PreviewSceneViewer.js        canonical product renderer
     PreviewTextTransform.js
-    SvgViewer.js                 debug/legacy SVG renderer
   stl/                           STL upload/preview
   nc/                            NC browser viewer/editor
   index.html
@@ -266,14 +200,12 @@ public/
 test/
   preview-scene.test.mjs
   routing.test.mjs
-  overlap-union.test.js
-  top-regions.test.js
   nc-*.test.mjs
 
 fixtures/preview-scene/           deterministic PreviewScene fixtures
 uploads/stl/                      runtime STL storage; создаётся автоматически
 
-server.js                         Express/static, SVG debug processing, STL persistence
+server.js                         Express/static, STL persistence
 package.json
 README.md
 AGENTS.md
@@ -297,7 +229,7 @@ three@0.185.0 / r185
 - `BufferGeometryUtils`;
 - другие используемые addons.
 
-После обновления вручную проверить PreviewScene product preview, SVG debug preview, STL и NC preview, camera fit, mouse controls, материалы, освещение и тени.
+После обновления вручную проверить PreviewScene product preview, STL и NC preview, camera fit, mouse controls, материалы, освещение и тени.
 
 ## Ограничения и статус
 
