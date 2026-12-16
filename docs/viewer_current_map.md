@@ -14,7 +14,6 @@ Viewer является вспомогательным presentation/diagnostics 
 Node / Express
   server.js
     ├─ static public/
-    ├─ SVG -> normalized geometry JSON       debug/legacy
     └─ STL upload/storage/download
 
 Browser shared runtime
@@ -26,9 +25,6 @@ Product PreviewScene
        -> PreviewSceneModel.mjs
        -> polygon-clipping
        -> Three.js layered extrusion
-
-SVG debug/legacy
-  public/app.js -> SvgViewer.js -> /svg3d-api/upload-svg
 
 STL
   public/stl/app.js -> /svg3d-api/upload-stl
@@ -43,7 +39,7 @@ NC tools
        -> scene/UI/picking/selection
 ```
 
-Canonical product preview consumes prepared `PreviewScene`; SVG classification is not its geometry source.
+Canonical product preview consumes prepared `PreviewScene`; Viewer не строит product geometry из SVG.
 
 NC-подсистема разделена на четыре уровня:
 
@@ -62,11 +58,9 @@ raw source
 
 | URL | Entry point | Роль |
 |---|---|---|
-| `/` или `/svg3d/` | `public/index.html` → `public/app.js` | SVG debug tool |
+| `/` или `/svg3d/` | `public/index.html` → `public/app.js` | нейтральная статическая страница «Откройте 3D-просмотр из редактора.»: без WebGL scene и без ссылок на tools |
 | `/?payloadKey=<key>` | `public/app.js` → `PreviewSceneViewer.js` | канонический одноразовый `PreviewScene` из `localStorage` |
-| `/?debug=1&payloadKey=<key>` | `public/app.js` → `SvgViewer.js` | явный legacy SVG payload для диагностики |
 | `/?stl=<id>` | `public/app.js` → `StlViewer.js` | preview сохранённого STL |
-| `/?debug=1` | `public/app.js` | принудительный debug mode |
 | `/stl/` | `public/stl/index.html` → `public/stl/app.js` | загрузка STL и получение ссылки |
 | `/nc/` | `public/nc/index.html` → `public/nc/app.js` | локальный NC viewer/editor |
 
@@ -95,19 +89,6 @@ Designer frontend
 Для каждого depth interval Viewer вычитает union всех pockets, глубина которых достигает нижней границы interval. Boolean topology, а не draw order, определяет overlap, nesting, holes и islands.
 
 Контракт handoff same-origin и one-shot: после чтения ключ удаляется, поэтому refresh URL сам по себе preview не восстанавливает.
-
-### SVG file → 3D — debug/legacy
-
-```text
-SVG file or explicit debug payload
-  -> SvgViewer
-  -> POST /svg3d-api/upload-svg
-  -> server.js parses shapes/transforms/curves
-  -> outer + holes + topRegions
-  -> browser builds layered Three.js model
-```
-
-Server возвращает 2D geometry JSON, а не mesh. Этот pipeline остаётся диагностическим/legacy и не является source geometry canonical product preview.
 
 ### STL
 
@@ -157,14 +138,11 @@ NC-файл не отправляется на Node server.
 ### 4.1 Viewer query
 
 ```text
-payloadKey: string   localStorage key для PreviewScene; с debug=1 — legacy SVG payload
+payloadKey: string   localStorage key для PreviewScene
 stl: string          server-side STL id
-debug: "1"          принудительный debug mode
 ```
 
-Route priority: `stl` → STL preview; затем `payloadKey` → product `PreviewScene`, если `debug != 1`; explicit `debug=1&payloadKey=...` → legacy SVG renderer; иначе SVG debug tool.
-
-Внутреннее имя route enum `SVG_PREVIEW` историческое; renderer selection в `public/app.js` является фактическим runtime boundary.
+Route priority: `stl` → `STL_PREVIEW`; затем `payloadKey` → `SCENE_PREVIEW` (product `PreviewScene`); иначе `EMPTY` (нейтральная страница без WebGL). Параметр `debug` не читается и ни на что не влияет. Root page всегда работает в `ViewerMode.PREVIEW`.
 
 ### 4.2 Product payload в localStorage — `PreviewScene`
 
@@ -192,40 +170,9 @@ texts[]:
 
 `PreviewSceneModel.mjs` строго отклоняет unknown/missing fields, неверные schemaVersion/units/frame, non-finite или non-positive dimensions/depths/radii, malformed rings/corners и pocket depth больше толщины ложемента.
 
-Product renderer не читает SVG из этого payload и не использует `/svg3d-api/upload-svg`.
+Product renderer не читает SVG из этого payload и не использует server geometry endpoint.
 
-Legacy SVG payload aliases (`svg`, `svgText`, `content`, nested payload/metadata wrappers и raw SVG string) остаются только за explicit debug path.
-
-### 4.3 `POST /svg3d-api/upload-svg` — debug/legacy
-
-Request:
-
-```text
-multipart/form-data
-file: SVG
-```
-
-Success:
-
-```text
-{
-  ok: true,
-  errors: [],
-  meta: { bbox, outerArea, holesCount },
-  geometry: {
-    outer: Point[],
-    holes: Point[][],
-    topRegions: Array<{ outer: Point[], holes: Point[][] }>,
-    extrusion: { baseDepth: 35, pocketDepth: 20 }
-  }
-}
-```
-
-Failure: `HTTP 400`, `{ ok:false, errors:string[] }`.
-
-Поддерживаются `path`, `polygon`, `rect`, `circle`, `ellipse` и nested transforms. Curves/arcs flatten примерно с шагом `0.5 mm`.
-
-### 4.4 STL API
+### 4.3 STL API
 
 ```text
 POST /svg3d-api/upload-stl
@@ -240,7 +187,7 @@ GET /svg3d-api/stl/<id> -> model/stl
 error: { ok:false, errors:string[] }
 ```
 
-### 4.5 Canonical NC profile
+### 4.4 Canonical NC profile
 
 ```text
 units: mm
@@ -261,7 +208,7 @@ Gx X... Y... Z... [I... J...] F...
 
 Canonical output не является formatting-preserving round-trip исходного файла.
 
-### 4.6 Основные NC models
+### 4.5 Основные NC models
 
 ```text
 RawNcDocument
@@ -302,26 +249,20 @@ Node package metadata, entrypoint `server.js`, команды `dev/start/test`, 
 
 ### `server.js`
 
-Node/Express composition root и server-side SVG/STL pipeline.
+Node/Express composition root и server-side STL pipeline.
 
 Ответственность:
 
-- static mounts `/` и `/svg3d`;
-- SVG/STL endpoints;
-- SVG XML/path/transform parsing;
-- curve flattening;
-- outer/hole classification;
-- pocket union и `topRegions` для debug SVG path;
+- static mounts `/` и `/svg3d`, а также `/svg3d/vendor/polygon-clipping` для browser `polygon-clipping`;
+- STL endpoints;
 - STL filesystem storage;
-- exports geometry helpers для tests.
+- exports `app` для tests.
 
-`PreviewScene` product geometry не проходит через server-side SVG parser.
+`PreviewScene` product geometry обрабатывается только в browser runtime.
 
-Вход: multipart SVG/STL, `uploads/stl/`, optional `UNION_DEBUG=1`.
+Вход: multipart STL, `uploads/stl/`.
 
-Выход: static files, geometry JSON, STL id/files.
-
-Риск: HTTP, storage и SVG geometry algorithms находятся в одном крупном module.
+Выход: static files, STL id/files.
 
 ---
 
@@ -329,7 +270,7 @@ Node/Express composition root и server-side SVG/STL pipeline.
 
 ### `public/index.html`
 
-DOM root PreviewScene/SVG/STL preview page. Содержит debug SVG upload panel, links на STL/NC tools, preview status и `#canvas-root`.
+DOM root PreviewScene/STL preview page. Содержит скрытую нейтральную страницу `#empty-page`, preview header/status и `#canvas-root`. Ссылок на STL/NC tools нет.
 
 Подключает Three.js `0.185.0` через jsDelivr import map, browser `polygon-clipping` и `app.js`.
 
@@ -338,22 +279,22 @@ DOM root PreviewScene/SVG/STL preview page. Содержит debug SVG upload pa
 Composition root root-page.
 
 - разбирает query;
-- выбирает `PreviewSceneViewer`, `SvgViewer` или `StlViewer`;
-- обычный `payloadKey` направляет в `PreviewSceneViewer`;
-- `debug=1&payloadKey=...` направляет legacy payload в `SvgViewer`;
+- без `payloadKey` и `stl` показывает `#empty-page` и не создаёт WebGL scene;
+- иначе выбирает `StlViewer` (приоритет) или `PreviewSceneViewer`;
+- всегда использует `ViewerMode.PREVIEW`;
 - создаёт scene/ViewerBase;
 - предоставляет status callbacks;
 - владеет общей очисткой `state.modelGroup`.
 
 ### `public/routing.js`
 
-Чистая query/route policy: `ViewerMode`, `ViewerRoute`, parsing `payloadKey/stl/debug`, STL preview URL builder.
+Чистая query/route policy: `ViewerMode` (`DEBUG` используется NC Tools), `ViewerRoute` (`EMPTY`, `SCENE_PREVIEW`, `STL_PREVIEW`), parsing `payloadKey/stl`, STL preview URL builder.
 
-Fetch и DOM не выполняет. Историческое route имя `SVG_PREVIEW` само по себе не определяет renderer; product/debug split выполняется composition root.
+Fetch и DOM не выполняет.
 
 ### `public/style.css`
 
-Общие стили root, PreviewScene/SVG preview, STL page и NC tools. Бизнес-логики нет; зависит от HTML ids/classes и runtime mode classes.
+Общие стили root, PreviewScene preview, STL page и NC tools. Бизнес-логики нет; зависит от HTML ids/classes и runtime mode classes.
 
 ---
 
@@ -409,25 +350,7 @@ Canonical product PreviewScene renderer.
 
 ### `public/svg3d/PreviewTextTransform.js`
 
-Pure manufacturing-frame text transform. Сохраняет supplied left-baseline anchor при rotation и не использует legacy top-left SVG mapping.
-
-### `public/svg3d/SvgViewer.js`
-
-Browser controller SVG→3D для manual debug upload и explicit legacy payload.
-
-- manual upload и upload SVG text;
-- legacy payload aliases при `debug=1`;
-- вызов SVG endpoint;
-- visual settings normalization;
-- построение top/pocket/base EVA layers из SVG-derived geometry;
-- text overlays через CanvasTexture;
-- resource cleanup.
-
-Вход: debug SVG geometry response и legacy preview metadata.
-
-Выход: Three.js `state.modelGroup`.
-
-Legacy текстовый transport использует top-left `x/y`; перед Three.js placement Y преобразуется через высоту outer contour. Эти semantics не относятся к `PreviewScene`.
+Pure manufacturing-frame text transform. Сохраняет supplied left-baseline anchor при rotation.
 
 ---
 
@@ -660,8 +583,6 @@ Owner execution semantics/cache:
 | server route / upload | `server.js` |
 | PreviewScene DTO / boolean layers | `PreviewSceneModel.mjs` |
 | PreviewScene product rendering/text | `PreviewSceneViewer.js` / `PreviewTextTransform.js` |
-| SVG debug parsing/boolean geometry | geometry functions в `server.js` |
-| SVG debug model/material/text | `SvgViewer.js` |
 | camera/light/runtime | `public/core/*` |
 | query routing | `routing.js` + `public/app.js` composition |
 | STL rendering | `StlViewer.js` |
@@ -676,17 +597,13 @@ Owner execution semantics/cache:
 | picking | `NcPickingController.js` / `NcPickingMath.js` |
 | selection | `NcSelectionController.js` / `NcSelectionQuery.mjs` |
 
-Product PreviewScene geometry changes belong to the explicit scene parser/layer/renderer boundary, not the SVG server pipeline.
+Product PreviewScene geometry changes belong to the explicit scene parser/layer/renderer boundary.
 
 Document mutations не следует добавлять в `NcUi.js` или `NcScene.js`; они должны проходить через canonical editor и `NcPreview` orchestration.
 
 ---
 
 ## 7. Текущие риски
-
-### Mixed server module
-
-`server.js` объединяет transport, storage, SVG parser и polygon operations. Это главный structural hotspot для legacy/debug SVG and STL server work; canonical PreviewScene geometry does not depend on this parser.
 
 ### Main-thread NC import
 
@@ -702,7 +619,7 @@ Cleanup/TTL/quota/index для `uploads/stl/` отсутствуют.
 
 ### Upload limits
 
-STL ограничен 20 MB; SVG memory upload не имеет явно заданного multer limit.
+STL ограничен 20 MB.
 
 ### CDN dependency
 
@@ -714,7 +631,7 @@ Three.js runtime загружается с jsDelivr; offline/self-contained за
 
 ### Coordinate transforms
 
-PreviewScene product input уже находится в declared `origin-bottom-left` frame и не должен получать legacy SVG transforms. NC X-flip и SVG/Three.js axis transformations относятся только к соответствующей presentation path; их нельзя автоматически переносить в backend/CAM semantics.
+PreviewScene product input уже находится в declared `origin-bottom-left` frame и не должен получать дополнительных transforms. NC X-flip и Three.js axis transformations относятся только к соответствующей presentation path; их нельзя автоматически переносить в backend/CAM semantics.
 
 ---
 
@@ -722,7 +639,7 @@ PreviewScene product input уже находится в declared `origin-bottom-
 
 ```text
 server.js
-  HTTP/static, debug SVG preprocessing response, STL storage
+  HTTP/static, STL storage
 
 routing/app/core
   viewer mode, renderer selection, lifecycle, common Three.js environment
@@ -730,8 +647,8 @@ routing/app/core
 PreviewSceneModel / PreviewSceneViewer
   canonical product-preview presentation geometry
 
-SvgViewer / StlViewer
-  explicit legacy/debug SVG and STL presentation
+StlViewer
+  STL presentation
 
 NC document/import/execution
   NC semantics inside viewer
