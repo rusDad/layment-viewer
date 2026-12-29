@@ -15,6 +15,8 @@ const SAFE_STL_ID_RE = /^[a-zA-Z0-9_-]+$/;
 
 app.use('/svg3d', express.static('public'));
 app.use('/svg3d/vendor/polygon-clipping', express.static(path.join(__dirname, 'node_modules/polygon-clipping/dist')));
+app.use('/svg3d/vendor/three/build', express.static(path.join(__dirname, 'node_modules/three/build')));
+app.use('/svg3d/vendor/three/examples/jsm', express.static(path.join(__dirname, 'node_modules/three/examples/jsm')));
 app.use(express.static('public'));
 
 app.post('/svg3d-api/upload-stl', (req, res) => {

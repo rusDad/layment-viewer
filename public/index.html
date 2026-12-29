@@ -2,6 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Layment Viewer</title>
     <link rel="stylesheet" href="./style.css" />
@@ -9,8 +10,8 @@
     <script type="importmap">
      {
        "imports": {
-         "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
-         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+         "three": "/svg3d/vendor/three/build/three.module.js",
+         "three/addons/": "/svg3d/vendor/three/examples/jsm/"
        } 
      }
      </script>
@@ -19,6 +20,7 @@
     <script src="/svg3d/vendor/polygon-clipping/polygon-clipping.umd.min.js"></script>
     <main id="empty-page" class="empty-page" hidden>
       <p>Откройте 3D-просмотр из редактора.</p>
+      <p><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Политика обработки персональных данных</a></p>
     </main>
 
     <div id="viewer-layout" class="layout">
@@ -27,6 +29,7 @@
           <div class="preview-card">
             <h1>3D предпросмотр</h1>
             <p>Потяните мышью, чтобы вращать модель.</p>
+            <p><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Политика обработки персональных данных</a></p>
           </div>
         </div>
         <div id="preview-state" class="preview-state preview-only" role="status" aria-live="polite"></div>
