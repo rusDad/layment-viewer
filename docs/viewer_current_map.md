@@ -253,7 +253,7 @@ Node/Express composition root и server-side STL pipeline.
 
 Ответственность:
 
-- static mounts `/` и `/svg3d`, а также `/svg3d/vendor/polygon-clipping` для browser `polygon-clipping`;
+- static mounts `/` и `/svg3d`, а также `/svg3d/vendor/polygon-clipping` для browser `polygon-clipping`, `/svg3d/vendor/three/build` и `/svg3d/vendor/three/examples/jsm` для локального пакета Three.js r185;
 - STL endpoints;
 - STL filesystem storage;
 - exports `app` для tests.

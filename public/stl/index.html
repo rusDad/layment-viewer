@@ -2,6 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>STL Upload — Layment Viewer</title>
     <link rel="stylesheet" href="../style.css" />
@@ -9,8 +10,8 @@
     <script type="importmap">
      {
        "imports": {
-         "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
-         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+         "three": "/svg3d/vendor/three/build/three.module.js",
+         "three/addons/": "/svg3d/vendor/three/examples/jsm/"
        }
      }
      </script>
@@ -19,7 +20,8 @@
     <main class="standalone-page stl-upload-page">
       <section class="standalone-card upload-section">
         <h1>STL preview upload</h1>
-        <p class="section-hint">Загрузите .stl файл, чтобы получить постоянную ссылку на preview, пока файл существует на сервере.</p>
+        <p class="section-hint">Загрузите .stl файл, чтобы получить постоянную ссылку на preview, пока файл существует на сервере. Не загружайте файлы, содержащие личные сведения.</p>
+        <p><a href="/privacy.html" target="_blank" rel="noopener noreferrer">Политика обработки персональных данных</a></p>
         <input id="stl-file" type="file" accept=".stl,model/stl,application/sla" />
         <button id="stl-upload" type="button">Upload STL</button>
         <div id="stl-status" class="status" role="status" aria-live="polite"></div>

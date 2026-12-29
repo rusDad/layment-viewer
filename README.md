@@ -149,7 +149,7 @@ file=<stl file>
 Установка:
 
 ```bash
-npm install
+npm ci
 ```
 
 Запуск:
@@ -164,7 +164,7 @@ npm run dev
 http://localhost:3000
 ```
 
-Также статика доступна под `/svg3d/`.
+Также статика доступна под `/svg3d/`. Three.js r185 и его addons загружаются из зафиксированного npm-пакета, а не с CDN. Reverse proxy должен передавать `/svg3d/vendor/three/build/` и `/svg3d/vendor/three/examples/jsm/` Viewer без изменения путей. Ссылки на политику в публичном просмотре и STL ведут на `/privacy.html` основного сайта; в standalone Viewer эта страница не обслуживается.
 
 ## Тесты
 
